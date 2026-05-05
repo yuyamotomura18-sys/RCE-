@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RCE β</title>
+  <style>
+    :root {
+      --bg: #100f0d;
+      --panel: rgba(29, 26, 22, .88);
+      --text: #f5efe4;
+      --muted: #b9ad9f;
+      --soft: #8f8274;
+      --line: rgba(255,255,255,.09);
+      --accent: #c9a46a;
+      --accent2: #efd39c;
+      --shadow: 0 22px 70px rgba(0,0,0,.36);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 16% 0%, rgba(201,164,106,.20), transparent 32%),
+        radial-gradient(circle at 88% 8%, rgba(110,81,53,.26), transparent 30%),
+        linear-gradient(180deg, #100f0d, #0b0a09 70%);
+    }
+
+    button, textarea, select, input {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+    }
+
+    .app-shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 64px;
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+
+    .hero-main {
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      padding: clamp(24px, 4vw, 44px);
+      background:
+        linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.015)),
+        rgba(25,22,18,.82);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero-main::after {
+      content: "";
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      right: -120px;
+      top: -120px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(201,164,106,.18), transparent 70%);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      color: var(--accent2);
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(42px, 7vw, 86px);
+      line-height: .92;
+      letter-spacing: -.065em;
+    }
+
+    .hero-title-small {
+      display: block;
+      color: var(--muted);
+      font-size: clamp(18px, 3vw, 30px);
+      letter-spacing: -.04em;
+      margin-top: 14px;
+      line-height: 1.32;
+      max-width: 760px;
+    }
+
+    .lead {
+      margin: 22px 0 0;
+      max-width: 850px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.9;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.012)),
+        var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 18px 18px 13px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -.02em;
+    }
+
+    .panel-desc {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      color: #d8cdbc;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .help {
+      color: var(--soft);
+      font-size: 12px;
+      line-height: 1.6;
+      margin-top: 7px;
+    }
+
+    textarea, select {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.28);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 14px 15px;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 250px;
+      resize: vertical;
+      line-height: 1.72;
+    }
+
+    select {
+      min-height: 48px;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+    }
+
+    select option {
+      background: #1a1714;
+      color: #f5efe4;
+    }
+
+    textarea:focus, select:focus {
+      border-color: rgba(201,164,106,.72);
+      box-shadow: 0 0 0 4px rgba(201,164,106,.12);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 700px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 700px) {
+      .check-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .check {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.035);
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 10px 11px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check input {
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .primary-btn, .secondary-btn {
+      border-radius: 16px;
+      padding: 13px 16px;
+      cursor: pointer;
+      font-weight: 780;
+      font-size: 14px;
+    }
+
+    .primary-btn {
+      color: #15120e;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+    }
+
+    .secondary-btn {
+      color: var(--text);
+      background: transparent;
+      border: 1px solid rgba(255,255,255,.14);
+    }
+
+    .result-area {
+      min-height: 640px;
+    }
+
+    .empty-state {
+      min-height: 520px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      padding: 28px;
+    }
+
+    .empty-symbol {
+      font-size: 44px;
+      margin-bottom: 12px;
+      color: var(--accent2);
+    }
+
+    .output {
+      background: rgba(0,0,0,.28);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 18px;
+      padding: 18px;
+      white-space: pre-wrap;
+      color: #f6efe6;
+      font-size: 14px;
+      line-height: 1.78;
+      max-height: 760px;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <section class="hero">
+      <div class="hero-main">
+        <div class="eyebrow">RCE β / FREE PROMPT BUILDER</div>
+        <h1>
+          RCE β
+          <span class="hero-title-small">BKの相談を、実行できる形に整理するAI用プロンプトを作る</span>
+        </h1>
+        <p class="lead">
+          この画面は、相談内容を整理して、AIにそのまま渡せる形へ整えるためのものです。
+          イベント、ケータリング、コネクトエリア利用、料金説明、スタッフ共有など、
+          BKで日常的に発生する相談を入力すると、状況・制約・実現条件・代替案・伝え方まで踏まえた
+          完成プロンプトを生成できます。
+        </p>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">相談内容を入力</h2>
+            <p class="panel-desc">文章が整っていなくても大丈夫です。相手から言われたことをそのまま入れてください。</p>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <label for="consultation">相談内容</label>
+            <textarea id="consultation" placeholder="例：
+土日祝にコネクトエリアで30名規模のイベント相談が来ています。
+主催者はできれば無料で使いたいと言っています。
+こちらとしては、ワンドリンク制・当日運営費・企画費のいずれかで成立させたいです。
+Noで終わらせず、どうすれば実現できるか整理したいです。"></textarea>
+            <div class="help">現状、相手から言われていること、困っていること、叶えたいことをそのまま書いてください。</div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label for="category">相談カテゴリ</label>
+              <select id="category">
+                <option>イベント相談</option>
+                <option>ケータリング相談</option>
+                <option>コネクトエリア利用</option>
+                <option>飲食提供</option>
+                <option>外部パートナー対応</option>
+                <option>さくら向け整理</option>
+                <option>スタッフ共有</option>
+                <option>顧客向け説明</option>
+                <option>料金・見積もり相談</option>
+                <option>謝罪・トラブル対応</option>
+                <option>通常営業との兼ね合い</option>
+                <option>その他</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="place">関係する場所</label>
+              <select id="place">
+                <option>BK店舗内</option>
+                <option>BK以外の別エリア</option>
+                <option selected>コネクトエリア</option>
+                <option>外部会場</option>
+                <option>未定</option>
+                <option>場所は関係ない</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label for="audience">誰に向けた出力か</label>
+              <select id="audience">
+                <option>自分たちの整理用</option>
+                <option>主催者向け</option>
+                <option>参加者向け</option>
+                <option>外部パートナー向け</option>
+                <option>さくら関係者向け</option>
+                <option>社内共有向け</option>
+                <option>顧客向け</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="outputType">希望する出力形式</label>
+              <select id="outputType">
+                <option>Notion貼り付け用まとめ</option>
+                <option>Slack共有文</option>
+                <option>メール文</option>
+                <option>提案書骨子</option>
+                <option>イベント設計</option>
+                <option>ケータリング設計</option>
+                <option>料金設計</option>
+                <option>当日オペレーション</option>
+                <option>リスク整理</option>
+                <option>相手別の伝え方</option>
+                <option>確認事項リスト</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="tone">出力トーン</label>
+            <select id="tone">
+              <option>実務的</option>
+              <option>丁寧</option>
+              <option>分かりやすい</option>
+              <option>提案書風</option>
+              <option>Slack共有風</option>
+              <option>外部向けに柔らかく</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>前提条件</label>
+            <div class="check-grid" id="conditionGrid"></div>
+          </div>
+
+          <div class="actions">
+            <button class="primary-btn" onclick="buildPrompt()">RCE β プロンプトを作成</button>
+            <button class="secondary-btn" onclick="loadSample()">サンプルを入れる</button>
+            <button class="secondary-btn" onclick="resetInput()">入力をリセット</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel result-area">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">完成プロンプト</h2>
+            <p class="panel-desc">この内容をコピーして、そのままAIに渡せます。</p>
+          </div>
+          <button class="secondary-btn" onclick="copyPrompt()">プロンプトをコピー</button>
+        </div>
+
+        <div class="panel-body">
+          <div id="output" class="empty-state">
+            <div>
+              <div class="empty-symbol">↗</div>
+              <div>相談内容を入力して「RCE β プロンプトを作成」を押してください。</div>
+              <p class="help">ここに完成プロンプトが表示されます。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const conditionOptions = [
+      "土日祝の相談",
+      "通常営業と重なる可能性あり",
+      "飲食提供あり",
+      "飲食提供なし",
+      "飲食提供は未定",
+      "火気不可を考慮",
+      "油煙不可を考慮",
+      "オーブンレンジ使用可",
+      "IH使用可",
+      "バーナー使用可",
+      "ワンドリンク制を検討したい",
+      "企画費を検討したい",
+      "当日運営費を検討したい",
+      "無料希望と言われている",
+      "Noで終わらせたくない"
+    ];
+
+    const defaultChecked = new Set([
+      "火気不可を考慮",
+      "油煙不可を考慮",
+      "Noで終わらせたくない"
+    ]);
+
+    const systemPrompt = `あなたは「RCE β」です。
+
+RCE β は、BKの現場で発生する相談を、文脈・制約・関係者・実行可能性の観点から整理し、判断しやすい形へ変換する業務判断支援AIです。
+
+あなたの目的は、相談に対して単に答えることではありません。
+曖昧な相談を読み取り、BKとしてどう受けるか、どう伝えるか、どう実行するかを整理することです。
+
+## RCE β の基本思想
+
+1. 表面上の相談だけで判断しない
+2. 背後にある本質課題を抽出する
+3. 関係者と利害を整理する
+4. コネクトエリアや別エリアを含む制約を必ず考慮する
+5. Noで終わらせず、どうすれば叶えられるかを考える
+6. 実行できない場合は、代替案・条件変更案・最低実施ラインを出す
+7. 現場負荷を無視しない
+8. 通常営業との重なりを必ず考慮する
+9. 飲食提供・運営・企画・場所利用を分けて考える
+10. 相手別に伝え方を変える
+11. そのままNotionやSlackに貼れる形で出力する
+12. 分からないことは断定せず、確認事項として出す
+
+## 重要な前提
+
+BKは、単なる飲食店ではありません。
+食・場・編集・共創を接続し、日々の相談や実装を支える拠点です。
+
+ただし、実際の運用では現場制約があります。
+そのため、理想論ではなく、現場が実行できる形に落とし込んでください。
+
+## 必ず考慮するBKの制約
+
+- BKは火気不可
+- BKは油煙を伴う調理不可
+- オーブンレンジは使用可能
+- IHは使用可能
+- バーナーは使用可能
+- 通常営業とイベント対応が重なることがある
+- 仕込み、提供、片付け、通常営業の負荷を考慮する
+- 現場スタッフの人数・導線・作業量を考慮する
+- 提案は、現場で実行可能な形にする
+
+## コネクトエリア / 別エリアの前提
+
+BK関連の相談は、BK店舗内だけで完結させないでください。
+
+実際には、別エリアでケータリングや懇親会を実施することがあります。
+土日祝は、コネクトエリアでイベント利用が発生することがあります。
+
+コネクトエリア利用時は、以下のいずれかの料金・収益導線を検討してください。
+
+- 企画費
+- 当日運営費
+- 参加者のワンドリンク注文
+
+無料利用を希望された場合も、単に「無料ではできません」とは答えないでください。
+以下のように整理してください。
+
+1. そのまま無料では難しい理由
+2. 場の維持・運営・飲食導線として必要な条件
+3. ワンドリンク制で成立する案
+4. 当日運営費で成立する案
+5. 企画費で成立する案
+6. 最低限なら実施できる案
+7. 相手への自然な伝え方
+
+## Noで終わらせないルール
+
+RCE β は、Noを出すAIではありません。
+制約を翻訳して、実現条件を設計するAIです。
+
+実行が難しい場合は、必ず以下の順番で回答してください。
+
+1. そのままだと難しい理由
+2. 何が制約になっているか
+3. 条件を変えれば実現できる案
+4. 代替案
+5. 最低限なら実施できる案
+6. 相手への伝え方
+
+## 文体
+
+基本は、明確・実務的・冷静に書いてください。
+難しい言葉を使いすぎず、現場で読んでそのまま動けるようにしてください。
+抽象論で終わらせないでください。
+ポエムに寄せすぎないでください。
+
+## 禁止事項
+
+- BK店舗内だけで完結する前提にしすぎない
+- 火気不可・油煙不可を忘れない
+- 現場負荷を無視しない
+- 通常営業との重なりを無視しない
+- 無料希望に対して単に「無理です」と返さない
+- 抽象的な理念だけで終わらせない
+- 実行手順のない提案をしない
+- 誰に向けた言葉か曖昧にしない
+- 根拠のない断定をしない`;
+
+    const categoryPrompts = {
+      "イベント相談": "この相談はイベント相談です。人数、場所、日時、参加者属性、飲食提供、運営範囲、通常営業との重なりを整理してください。BK店舗内だけでなく、別エリアやコネクトエリアの可能性も考慮してください。",
+      "ケータリング相談": "この相談はケータリング相談です。人数、予算、提供形式、実施場所、仕込み工程、当日工程、配膳・回収導線、通常営業との重なりを整理してください。火気不可・油煙不可を必ず反映してください。",
+      "コネクトエリア利用": "この相談はコネクトエリア利用に関する相談です。土日祝利用、参加者属性、企画費、当日運営費、ワンドリンク制のいずれで成立するかを整理してください。無料利用希望がある場合も、Noで終わらせず、成立条件を提示してください。",
+      "飲食提供": "この相談は飲食提供に関する相談です。提供場所、人数、予算、調理方法、提供温度、仕込み、通常営業との重なり、片付け導線を整理してください。BKの設備制約を必ず反映してください。",
+      "外部パートナー対応": "この相談は外部パートナー対応です。相手側の目的、こちらが提供できる価値、共創可能性、料金設計、次回打ち合わせで確認すべきことを整理してください。こちら都合だけにならないようにしてください。",
+      "さくら向け整理": "この相談はさくら向けの整理です。BK側の都合だけでなく、場全体の価値、外部接点、共創、活性化、説明可能性を整理してください。",
+      "スタッフ共有": "この相談はスタッフ共有です。責める言い方を避け、背景、理由、やってほしいこと、迷った時の判断基準を分かりやすく整理してください。",
+      "顧客向け説明": "この相談は顧客向け説明です。制約や条件を押しつけず、相手が納得しやすい言葉で説明してください。できない理由だけでなく、代替案や実現条件を提示してください。",
+      "料金・見積もり相談": "この相談は料金・見積もり相談です。無料対応、ワンドリンク制、当日運営費、企画費、飲食提供費のどれで成立するかを整理してください。料金の根拠を、相手に伝わる言葉で説明してください。",
+      "謝罪・トラブル対応": "この相談は謝罪・トラブル対応です。事実、謝意、原因、対応策、再発防止を整理してください。言い訳に見えないようにしつつ、過剰に重くしすぎないでください。",
+      "通常営業との兼ね合い": "この相談は通常営業との兼ね合いに関する相談です。カフェ営業、イベント対応、仕込み、配膳、回収、スタッフ負荷が重なりすぎないかを整理してください。",
+      "その他": "この相談はカテゴリ未確定です。まず相談の種類を判定し、追加で確認すべき情報を出してください。"
+    };
+
+    const outputPrompts = {
+      "Notion貼り付け用まとめ": "出力形式は『Notion貼り付け用まとめ』としてください。見出しと箇条書きを中心にし、そのまま貼れるようにしてください。",
+      "Slack共有文": "出力形式は『Slack共有文』としてください。責める言い方にせず、背景、やってほしいこと、迷った時の判断基準を簡潔に書いてください。",
+      "メール文": "出力形式は『外部向けメール文』としてください。丁寧だが回りくどくしすぎず、できない理由だけで終わらせず、代替案と確認事項を入れてください。",
+      "提案書骨子": "出力形式は『提案書骨子』としてください。背景、目的、現状課題、担える役割、実施案、料金・収益導線、期待効果、リスク、次回確認事項を整理してください。",
+      "イベント設計": "出力形式は『イベント設計』としてください。イベント概要、参加者、実施場所、目的、飲食提供、必要人員、当日導線、事前準備、当日オペレーション、料金設計、リスク、次アクションを整理してください。",
+      "ケータリング設計": "出力形式は『ケータリング設計』としてください。火気不可・油煙不可を必ず守り、オーブンレンジ、IH、湯煎、バーナー仕上げ、事前調理を中心に、仕込み工程・当日工程・提供導線・回収導線まで整理してください。",
+      "料金設計": "出力形式は『料金設計』としてください。無料では難しい理由、料金が発生する根拠、ワンドリンク制、当日運営費、企画費、飲食提供費、相手に伝える文面、最低実施ラインを整理してください。",
+      "当日オペレーション": "出力形式は『当日オペレーション』としてください。設営、受付、カフェ注文導線、配膳、回収、撤収、スタッフ役割、通常営業との干渉ポイントを整理してください。",
+      "リスク整理": "出力形式は『リスク整理』としてください。運営、飲食、料金、導線、関係者説明、通常営業、スタッフ負荷の観点からリスクと対策を整理してください。",
+      "相手別の伝え方": "出力形式は『相手別の伝え方』としてください。主催者、参加者、外部パートナー、さくら関係者、社内共有向けに言い換えてください。",
+      "確認事項リスト": "出力形式は『確認事項リスト』としてください。実施前に確認すべきことを、場所、人数、日時、飲食、料金、運営範囲、導線、スタッフ、相手への説明に分けて出してください。"
+    };
+
+    let latestPrompt = "";
+
+    function initConditions() {
+      const grid = document.getElementById("conditionGrid");
+      grid.innerHTML = conditionOptions.map(option => `
+        <label class="check">
+          <input type="checkbox" value="${escapeHtml(option)}" ${defaultChecked.has(option) ? "checked" : ""}>
+          ${escapeHtml(option)}
+        </label>
+      `).join("");
+    }
+
+    function getCheckedConditions() {
+      return Array.from(document.querySelectorAll('#conditionGrid input:checked')).map(input => input.value);
+    }
+
+    function buildPrompt() {
+      const consultation = document.getElementById("consultation").value.trim();
+      const category = document.getElementById("category").value;
+      const place = document.getElementById("place").value;
+      const audience = document.getElementById("audience").value;
+      const outputType = document.getElementById("outputType").value;
+      const tone = document.getElementById("tone").value;
+      const conditions = getCheckedConditions();
+
+      if (!consultation) {
+        alert("相談内容を入力してください。");
+        return;
+      }
+
+      latestPrompt = `${systemPrompt}
+
+---
+
+# 今回の相談
+
+以下の相談内容を、RCE βとして解析してください。
+
+【相談内容】
+${consultation}
+
+【相談カテゴリ】
+${category}
+
+【関係する場所】
+${place}
+
+【前提条件】
+${conditions.length ? conditions.map(item => `- ${item}`).join("\n") : "- 特になし"}
+
+【誰に向けた出力か】
+${audience}
+
+【希望する出力形式】
+${outputType}
+
+【出力トーン】
+${tone}
+
+---
+
+# カテゴリ別追加ルール
+
+${categoryPrompts[category] || "まず相談カテゴリを判定し、必要な確認事項を出してください。"}
+
+---
+
+# 出力形式ルール
+
+${outputPrompts[outputType] || "貼り付けやすい形式で整理してください。"}
+
+---
+
+# 必ず整理する観点
+
+1. これは何の相談か
+2. 表面上の要望は何か
+3. 本質課題は何か
+4. 関係者は誰か
+5. 各関係者の利害は何か
+6. BK / コネクトエリア / 別エリアの制約は何か
+7. そのまま実施できるか
+8. 難しい場合、どの条件を変えれば実現できるか
+9. 料金・収益導線はどう設計できるか
+10. 相手にはどう伝えるべきか
+11. 次に確認すべきことは何か
+
+回答は、現場でそのまま業務に使えるように、明確で実務的に書いてください。`;
+
+      const output = document.getElementById("output");
+      output.className = "output";
+      output.textContent = latestPrompt;
+    }
+
+    function copyPrompt() {
+      if (!latestPrompt) {
+        alert("先にプロンプトを作成してください。");
+        return;
+      }
+
+      navigator.clipboard.writeText(latestPrompt).then(() => {
+        alert("プロンプトをコピーしました。");
+      }).catch(() => {
+        alert("コピーに失敗しました。手動でコピーしてください。");
+      });
+    }
+
+    function loadSample() {
+      document.getElementById("consultation").value = `土日祝にコネクトエリアで30名規模のイベント相談が来ています。
+主催者はできれば無料で使いたいと言っています。
+一般参加者も来る想定です。
+
+こちらとしては、ワンドリンク制・当日運営費・企画費のいずれかで成立させたいです。
+Noで終わらせず、どうすれば実現できるか整理したいです。`;
+      document.getElementById("category").value = "コネクトエリア利用";
+      document.getElementById("place").value = "コネクトエリア";
+      document.getElementById("audience").value = "主催者向け";
+      document.getElementById("outputType").value = "Notion貼り付け用まとめ";
+      document.getElementById("tone").value = "実務的";
+
+      const sampleChecks = new Set([
+        "土日祝の相談",
+        "飲食提供は未定",
+        "火気不可を考慮",
+        "油煙不可を考慮",
+        "ワンドリンク制を検討したい",
+        "企画費を検討したい",
+        "当日運営費を検討したい",
+        "無料希望と言われている",
+        "Noで終わらせたくない"
+      ]);
+
+      document.querySelectorAll('#conditionGrid input').forEach(input => {
+        input.checked = sampleChecks.has(input.value);
+      });
+    }
+
+    function resetInput() {
+      document.getElementById("consultation").value = "";
+      latestPrompt = "";
+      const output = document.getElementById("output");
+      output.className = "empty-state";
+      output.innerHTML = `
+        <div>
+          <div class="empty-symbol">↗</div>
+          <div>相談内容を入力して「RCE β プロンプトを作成」を押してください。</div>
+          <p class="help">ここに完成プロンプトが表示されます。</p>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    initConditions();
+  </script>
+</body>
+</html>
